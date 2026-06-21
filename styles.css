@@ -1,0 +1,91 @@
+/**
+ * styles.css — Injected styles for the "I Don't Want It" extension
+ *
+ * ALL class names are prefixed with `di-` (distraction-control) to avoid
+ * collisions with the host page's own CSS. Uses high-specificity selectors
+ * and !important sparingly to ensure the extension's UI always wins.
+ *
+ * This file is injected via manifest.json's content_scripts.css, so it
+ * loads alongside content.js at document_end.
+ */
+
+/* ── Hover outline: shown around the element under the cursor during selection mode ── */
+.di-hover-outline {
+  outline: 3px dashed #e74c3c !important;
+  outline-offset: 1px !important;
+  background-color: rgba(231, 76, 60, 0.08) !important;
+  transition: outline 0.05s ease, background-color 0.05s ease;
+  /* Prevent the outline from affecting layout */
+  box-sizing: border-box !important;
+}
+
+/* ── Hidden element marker: applied alongside inline display:none ── */
+/* This class is NOT used to hide elements (inline style handles that).
+   It serves as a data marker for the "Return to Default" reset flow.   */
+.di-hidden-marker {
+  /* Intentionally empty — the actual hiding is done via element.style.display */
+}
+
+/* ── Done / Completion button: fixed in the top-right corner ── */
+#di-done-btn {
+  position: fixed !important;
+  top: 16px !important;
+  right: 16px !important;
+  z-index: 2147483647 !important;  /* maximum safe z-index */
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 50% !important;
+  border: none !important;
+  background: #2ecc71 !important;
+  color: #fff !important;
+  font-size: 22px !important;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+  cursor: pointer !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-shadow: 0 4px 16px rgba(46, 204, 113, 0.45), 0 2px 4px rgba(0, 0, 0, 0.2) !important;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease !important;
+  line-height: 1 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  user-select: none !important;
+  pointer-events: auto !important;
+}
+
+#di-done-btn:hover {
+  transform: scale(1.12) !important;
+  box-shadow: 0 6px 24px rgba(46, 204, 113, 0.55), 0 3px 8px rgba(0, 0, 0, 0.25) !important;
+  background: #27ae60 !important;
+}
+
+#di-done-btn:active {
+  transform: scale(0.95) !important;
+}
+
+/* ── Selected-for-removal: solid red outline on queued elements ── */
+.di-selected {
+  outline: 3px solid #e74c3c !important;
+  outline-offset: 2px !important;
+  background-color: rgba(231, 76, 60, 0.18) !important;
+  box-sizing: border-box !important;
+}
+
+/* ── Status badge: small label that appears next to the done button ── */
+#di-status-label {
+  position: fixed !important;
+  top: 20px !important;
+  right: 70px !important;
+  z-index: 2147483647 !important;
+  background: rgba(26, 26, 46, 0.92) !important;
+  color: #e0e0e0 !important;
+  padding: 6px 12px !important;
+  border-radius: 6px !important;
+  font-size: 12px !important;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+  white-space: nowrap !important;
+  pointer-events: none !important;
+  line-height: 1.3 !important;
+  margin: 0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
