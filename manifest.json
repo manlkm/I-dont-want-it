@@ -3,7 +3,7 @@
   "name": "I Don't Want It",
   "author": "Bicoder",
   "version": "1.3.1",
-  "description": "Selectively hide distracting DOM elements on any webpage. Hidden elements persist across page reloads — like Safari's Distraction Control for Chrome.",
+  "description": "Selectively hide distracting elements on any webpage. Hidden elements persist across page reloads",
   "permissions": [
     "activeTab",
     "storage",
