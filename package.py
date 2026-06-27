@@ -10,6 +10,7 @@ import zipfile
 import os
 import sys
 import json
+import glob
 
 # Files and directories to include in the zip
 # (order doesn't matter — zip has no notion of directory structure here)
@@ -23,6 +24,8 @@ INCLUDE = [
     "icons/icon32.png",
     "icons/icon48.png",
     "icons/icon128.png",
+    "_locales/en/messages.json",
+    "_locales/zh_TW/messages.json"
 ]
 
 EXCLUDE = [
@@ -83,7 +86,46 @@ def get_zip_paths():
             yield arcname, fpath
 
 
+def patch_popup_html(version):
+    """Replace {{version}} placeholder in popup.html with the actual version.
+    Returns the original content so it can be restored later."""
+    popup_path = os.path.join(BASE_DIR, "popup.html")
+    with open(popup_path, "r", encoding="utf-8") as f:
+        original = f.read()
+
+    patched = original.replace("{{version}}", version)
+
+    with open(popup_path, "w", encoding="utf-8") as f:
+        f.write(patched)
+
+    return original
+
+
+def restore_popup_html(original_content):
+    """Restore popup.html to its original content."""
+    popup_path = os.path.join(BASE_DIR, "popup.html")
+    with open(popup_path, "w", encoding="utf-8") as f:
+        f.write(original_content)
+
+
+def cleanup_old_zips():
+    """Remove any existing i-dont-want-it-*.zip files in the base directory."""
+    pattern = os.path.join(BASE_DIR, "i-dont-want-it-*.zip")
+    old_zips = glob.glob(pattern)
+    for old_zip in old_zips:
+        try:
+            os.remove(old_zip)
+            print(f"Removed old zip: {os.path.basename(old_zip)}")
+        except OSError as e:
+            print(f"Warning: Could not remove {os.path.basename(old_zip)}: {e}")
+    if old_zips:
+        print()
+
+
 def main():
+    # Clean up any old zip files first
+    cleanup_old_zips()
+
     # Verify all required files exist before creating the zip
     missing = [f for f in INCLUDE if not os.path.isfile(os.path.join(BASE_DIR, f))]
     if missing:
@@ -92,25 +134,34 @@ def main():
             print(f"  - {m}")
         sys.exit(1)
 
-    print(f"Packaging extension into {OUT_NAME} ...\n")
+    # Patch popup.html with the current version
+    original_popup = patch_popup_html(VERSION)
+    print(f"Patched popup.html with version: {VERSION}\n")
 
-    included_count = 0
-    with zipfile.ZipFile(OUT_PATH, "w", zipfile.ZIP_DEFLATED) as zf:
-        for arcname, fpath in get_zip_paths():
-            zf.write(fpath, arcname)
-            size_kb = os.path.getsize(fpath) / 1024
-            print(f"  + {arcname} ({size_kb:.1f} KB)")
-            included_count += 1
+    try:
+        print(f"Packaging extension into {OUT_NAME} ...\n")
 
-    total_size = os.path.getsize(OUT_PATH) / 1024
-    print(f"\nDone: {OUT_NAME} ({total_size:.1f} KB, {included_count} files)")
+        included_count = 0
+        with zipfile.ZipFile(OUT_PATH, "w", zipfile.ZIP_DEFLATED) as zf:
+            for arcname, fpath in get_zip_paths():
+                zf.write(fpath, arcname)
+                size_kb = os.path.getsize(fpath) / 1024
+                print(f"  + {arcname} ({size_kb:.1f} KB)")
+                included_count += 1
 
-    print(f"""
+        total_size = os.path.getsize(OUT_PATH) / 1024
+        print(f"\nDone: {OUT_NAME} ({total_size:.1f} KB, {included_count} files)")
+
+        print(f"""
 To load in Chrome:
   1. Go to chrome://extensions/
   2. Enable "Developer mode" (toggle top-right)
   3. Drag {OUT_NAME} onto the page
 """)
+    finally:
+        # Always restore the original popup.html
+        restore_popup_html(original_popup)
+        print("Restored popup.html to original state.")
 
 
 if __name__ == "__main__":
