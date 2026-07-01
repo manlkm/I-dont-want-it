@@ -1,8 +1,8 @@
 """
-Package the "I Don't Want It" extension into a zip file ready for Chrome.
+Package the "I Don't Want It" extension into zip files ready for Chrome and Firefox.
 
 Usage:
-    uv run package.py          # creates i-dont-want-it-<version>.zip
+    uv run package.py          # creates i-dont-want-it-chrome-<version>.zip & i-dont-want-it-firefox-<version>.zip
     python package.py          # same, if pillow is available
     python package.py --lint   # also run Mozilla's web-ext linter (Firefox)
 """
@@ -60,8 +60,6 @@ def get_extension_version():
 
 # Dynamically set output name based on manifest version
 VERSION = get_extension_version()
-OUT_NAME = f"i-dont-want-it-{VERSION}.zip"
-OUT_PATH = os.path.join(BASE_DIR, OUT_NAME)
 
 
 def patch_popup_html(version):
@@ -163,6 +161,42 @@ def lint_firefox(zip_path):
         shutil.rmtree(lint_dir, ignore_errors=True)
 
 
+def package_for_browser(browser_type, out_path, out_name):
+    """Package the extension for a specific browser, modifying manifest.json dynamically."""
+    print(f"Packaging {browser_type.capitalize()} extension into {out_name} ...")
+    
+    # Read the fresh manifest.json
+    manifest_path = os.path.join(BASE_DIR, "manifest.json")
+    with open(manifest_path, "r", encoding="utf-8") as f:
+        manifest = json.load(f)
+
+    # Chrome-specific cleanup: Remove Firefox-only keys
+    if browser_type == "chrome":
+        manifest.pop("browser_specific_settings", None)
+        manifest.pop("data_collection_permissions", None)
+        
+    included_count = 0
+    with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED) as zf:
+        # Build strictly from the INCLUDE allowlist
+        for arcname in INCLUDE:
+            if arcname == "manifest.json":
+                # Write the dynamically modified manifest.json as a string
+                manifest_str = json.dumps(manifest, indent=2, ensure_ascii=False)
+                zf.writestr(arcname, manifest_str)
+                size_kb = len(manifest_str.encode('utf-8')) / 1024
+                print(f"  + {arcname} (dynamically generated) ({size_kb:.1f} KB)")
+                included_count += 1
+            else:
+                fpath = os.path.join(BASE_DIR, arcname)
+                zf.write(fpath, arcname)
+                size_kb = os.path.getsize(fpath) / 1024
+                print(f"  + {arcname} ({size_kb:.1f} KB)")
+                included_count += 1
+
+    total_size = os.path.getsize(out_path) / 1024
+    print(f"  -> Done: {out_name} ({total_size:.1f} KB, {included_count} files)\n")
+
+
 def main():
     run_lint = "--lint" in sys.argv[1:]
 
@@ -180,35 +214,29 @@ def main():
     # Patch popup.html with the current version
     original_popup = patch_popup_html(VERSION)
     print(f"Patched popup.html with version: {VERSION}\n")
+    
+    chrome_out_name = f"i-dont-want-it-chrome-{VERSION}.zip"
+    firefox_out_name = f"i-dont-want-it-firefox-{VERSION}.zip"
+    chrome_out_path = os.path.join(BASE_DIR, chrome_out_name)
+    firefox_out_path = os.path.join(BASE_DIR, firefox_out_name)
 
     try:
-        print(f"Packaging extension into {OUT_NAME} ...\n")
-
-        included_count = 0
-        with zipfile.ZipFile(OUT_PATH, "w", zipfile.ZIP_DEFLATED) as zf:
-            # Build strictly from the INCLUDE allowlist (verified present above)
-            # so stray files — cover.png, README, .claude/, dotfiles — never
-            # leak into the shipped package.
-            for arcname in INCLUDE:
-                fpath = os.path.join(BASE_DIR, arcname)
-                zf.write(fpath, arcname)
-                size_kb = os.path.getsize(fpath) / 1024
-                print(f"  + {arcname} ({size_kb:.1f} KB)")
-                included_count += 1
-
-        total_size = os.path.getsize(OUT_PATH) / 1024
-        print(f"\nDone: {OUT_NAME} ({total_size:.1f} KB, {included_count} files)")
+        # Package for Chrome
+        package_for_browser("chrome", chrome_out_path, chrome_out_name)
+        
+        # Package for Firefox
+        package_for_browser("firefox", firefox_out_path, firefox_out_name)
 
         print(f"""
 To load in Chrome:
   1. Go to chrome://extensions/
   2. Enable "Developer mode" (toggle top-right)
-  3. Drag {OUT_NAME} onto the page
+  3. Drag {chrome_out_name} onto the page
 
 To load in Firefox (temporary, for testing):
   1. Go to about:debugging#/runtime/this-firefox
   2. Click "Load Temporary Add-on..."
-  3. Select the manifest.json inside {OUT_NAME}
+  3. Select the manifest.json inside {firefox_out_name}
      (or run `npx web-ext run` from the project root)
 """)
     finally:
@@ -216,9 +244,9 @@ To load in Firefox (temporary, for testing):
         restore_popup_html(original_popup)
         print("Restored popup.html to original state.")
 
-    # Optional: validate the built zip for Firefox (AMO) compatibility.
+    # Validate the built Firefox zip specifically
     if run_lint:
-        if not lint_firefox(OUT_PATH):
+        if not lint_firefox(firefox_out_path):
             sys.exit(1)
 
 
