@@ -5,6 +5,12 @@
   "version": "1.3.5",
   "default_locale": "en",
   "description": "__MSG_extensionDescription__",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "i-dont-want-it@bicoder",
+      "strict_min_version": "115.0"
+    }
+  },
   "permissions": [
     "activeTab",
     "storage",
